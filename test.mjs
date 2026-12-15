@@ -1,13 +1,23 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { preview as serve } from 'vite'
-import { W, D, place, remove, lessons, overlap, end, colors, cottage } from './models.js'
+import { W, D, place, remove, starters, overlap, end, colors, cottage } from './models.js'
 
+import { categories } from './catalog.js'
+const lessons = categories.flatMap((c) => c.items)
+assert.equal(new Set(lessons.map((l) => l.name)).size, 25)
+for (const { items } of categories) {
+  assert(items.length >= 3 && items.length <= 6)
+  items.forEach((l, i) => {
+    assert(l.tip && l.trick && l.steps.every((s) => s.text && s.parts.length))
+    if (i) assert(l.steps.length > items[i - 1].steps.length, l.name)
+  })
+}
 for (const { name, parts } of lessons)
-  for (const a of parts) {
+  for (const [index, a] of parts.entries()) {
     assert(a.x >= 0 && a.z >= 0 && a.x + a.w <= W && a.z + a.d <= D, name)
     assert(
-      a.y === 0 || parts.some((b) => end(b) === a.y && overlap(a, b)),
+      a.y === 0 || parts.slice(0, index).some((b) => end(b) === a.y && overlap(a, b)),
       name + ' unsupported ' + JSON.stringify(a),
     )
     assert(
@@ -15,7 +25,7 @@ for (const { name, parts } of lessons)
       name + ' overlap ' + JSON.stringify(a),
     )
   }
-assert.deepEqual(lessons.at(-1).parts, cottage)
+assert.deepEqual(starters.at(-1).parts, cottage)
 const bottom = place([], 15, 13, 4, 0, true)
 const top = place([bottom], 15, 13, 0, 2, false)
 assert.deepEqual([bottom.x, bottom.z, bottom.w, bottom.d, top.y], [14, 10, 2, 4, 1])
@@ -80,16 +90,45 @@ async function run(mobile) {
   await page.mouse.up()
   assert.equal((await current()).length, 1)
   await click('#home')
-  for (const [i, l] of lessons.entries()) {
-    await click('#learn')
-    await click('.grid button:nth-child(' + (i + 1) + ')')
-    await click('#start')
-    await click('#next')
-    await click('#undo')
-    for (const _ of l.steps) await click('#next')
-    await click('#continue')
-    assert.deepEqual(await current(), JSON.parse(JSON.stringify(l.parts)))
-  }
+  for (const [j, category] of categories.entries())
+    for (const [i, l] of category.items.entries()) {
+      await click('#learn')
+      await click('[data-topic="' + j + '"]')
+      assert.equal(await page.locator('[data-model]').count(), category.items.length)
+      await click('[data-model="' + i + '"]')
+      assert.equal(await page.locator('dialog h1').textContent(), l.name)
+      if (!i) {
+        await click('#back')
+        await click('[data-model="0"]')
+      }
+      await click('#start')
+      await click('#next')
+      if (j === 4 && i === 4) {
+        await page.reload()
+        await click('#learn')
+        await click('[data-model="4"]')
+        assert.match(await page.locator('#start').textContent(), /第 2 步/)
+        await click('#start')
+        assert.match(await page.locator('#guide small').textContent(), /2 \/ 16/)
+        await click('#exit')
+        await click('#learn')
+        await click('[data-model="4"]')
+        await click('#restart')
+        assert.match(await page.locator('#guide small').textContent(), /1 \/ 16/)
+      } else await click('#undo')
+      for (const _ of l.steps) await click('#next')
+      if (!i) {
+        await click('#another')
+        assert.equal(await page.locator('dialog h1').textContent(), category.items[1].name)
+        await click('#close')
+      } else await click('#continue')
+      assert.deepEqual(await current(), JSON.parse(JSON.stringify(l.parts)))
+    }
+  await page.reload()
+  await click('#learn')
+  assert.equal(await page.locator('.earned').count(), 5)
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('park.completed')).length), 25)
+  await click('#close')
   await click('#ideas')
   await click('.grid button')
   await click('#start')

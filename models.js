@@ -62,7 +62,7 @@ export function remove(parts, target) {
   }
   return out
 }
-const red = 0,
+export const red = 0,
   orange = 1,
   yellow = 2,
   green = 3,
@@ -74,8 +74,8 @@ const red = 0,
   white = 9,
   brown = 10,
   black = 11
-const b = (x, z, y, w, d, c, kind, h = 1) => ({ x, z, y, w, d, c: colors[c] || c, kind, h })
-function tree(x, z) {
+export const b = (x, z, y, w, d, c, kind, h = 1) => ({ x, z, y, w, d, c: colors[c] || c, kind, h })
+export function tree(x, z) {
   return [
     b(x, z, 0, 2, 2, brown, null, 3),
     b(x - 1, z - 1, 3, 4, 4, '#21b956'),
@@ -83,7 +83,7 @@ function tree(x, z) {
     b(x, z, 5, 2, 2, '#99de31'),
   ]
 }
-function flower(x, z, c) {
+export function flower(x, z, c) {
   return [b(x, z, 0, 1, 1, teal, 'round'), b(x, z, 1, 1, 1, c, 'flower', 0.45)]
 }
 const walls = []
@@ -119,7 +119,7 @@ export const cottage = [
   ...flower(12, 10, white),
   ...[9, 11, 13].map((z) => b(4, z, 0, 2, 1, '#ffe1a0', null, 0.32)),
 ]
-function lesson(name, tip, ...steps) {
+export function lesson(name, tip, ...steps) {
   return {
     name,
     tip,
@@ -127,7 +127,7 @@ function lesson(name, tip, ...steps) {
     parts: steps.flatMap((a) => a.slice(1)),
   }
 }
-export const lessons = [
+export const starters = [
   lesson(
     '小黄鸭',
     '换个颜色，给小鸭搭一个朋友吧！',
@@ -175,7 +175,10 @@ export const lessons = [
   lesson(
     '红顶小屋',
     '想一想，可以在屋子后面搭什么？',
-    ['先用黄色积木围起墙壁', ...walls],
+    ...[0, 1, 2, 3].map((i) => [
+      ['先围一圈黄墙，给门窗留空', '把墙缝错开，搭第二层', '对齐墙角，搭第三层', '再加一层，数数有几层'][i],
+      ...walls.slice(i * 7, i * 7 + 7),
+    ]),
     ['安装蓝色门和小窗户', ...cottage.slice(walls.length, walls.length + 4)],
     ...[0, 1, 2, 3].map((i) => [
       ['用红积木盖一层屋顶', '两边往里收一格', '再往里收一格', '合上屋顶，装烟囱'][i],

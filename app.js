@@ -1,4 +1,5 @@
 import './style.css'
+import { categories } from './catalog.js'
 import {
   createIcons,
   Blocks,
@@ -22,8 +23,15 @@ import {
   Palette,
   X,
   Check,
+  PawPrint,
+  Flower2,
+  CarFront,
+  Castle,
+  Rocket,
+  Star,
+  ChevronLeft,
 } from 'lucide'
-import { colors, names, shapes, place, remove, cottage, lessons, challenges } from './models.js'
+import { colors, names, shapes, place, remove, cottage, starters, challenges } from './models.js'
 import { render, preview } from './render.js'
 const $ = (id) => document.getElementById(id),
   scene = $('scene'),
@@ -53,6 +61,13 @@ const icons = () =>
       Palette,
       X,
       Check,
+      PawPrint,
+      Flower2,
+      CarFront,
+      Castle,
+      Rocket,
+      Star,
+      ChevronLeft,
     },
   })
 const ico = (n) => '<i data-lucide="' + n + '"></i>'
@@ -450,30 +465,95 @@ function gallery() {
   )
 }
 listen('gallery', gallery)
-const thumbs = lessons.map((l) => preview(l.parts))
-const tricks = [
-  '先找大形状，再加小细节。身体用长方块，脑袋用方块，嘴巴要扁扁的。',
-  '两边的桥墩要一样高。数一数，两边各有几层？',
-  '试试对称拼搭。左边放一块翅膀，右边也放一块。',
-  '把大块放下面，小块放上面，树就有尖尖的顶了。',
-  '用一块长积木压住两条腿，能把分开的积木连在一起。',
-  '像砌墙一样，把上下两层积木的接缝错开，墙会更牢固。',
-]
-function choose(creative) {
-  const list = creative ? challenges : lessons
+const thumbnails = new Map()
+function thumb(model) {
+  if (!thumbnails.has(model.parts)) thumbnails.set(model.parts, preview(model.parts))
+  return thumbnails.get(model.parts)
+}
+const completed = new Set(read('completed', []))
+const lastTopic = read('topic', '动物')
+let topic = Math.max(
+  0,
+  categories.findIndex((c) => c.name === lastTopic),
+)
+function progress(model) {
+  const value = read('step.' + model.name, 0)
+  return Number.isInteger(value) && value > 0 && value < model.steps.length ? value : 0
+}
+function setStage(lesson, index) {
+  parts = lesson.steps.slice(0, index).flatMap((step) => step.parts)
+  store('step.' + lesson.name, index === lesson.steps.length ? 0 : index)
+}
+function chooseLessons(i = topic) {
+  topic = i
+  const category = categories[i]
+  store('topic', category.name)
+  const tabs = categories
+    .map(
+      ({ name, icon }, j) =>
+        `<button data-topic="${j}" aria-pressed="${j === i}">${ico(icon)}${name}</button>`,
+    )
+    .join('')
+  const cards = category.items
+    .map((model, j) => {
+      const done = completed.has(model.name),
+        saved = progress(model)
+      return `<button class="model" data-model="${j}">
+       <span class="rank">${j + 1}</span>
+       ${done ? '<span class="earned" aria-label="已完成">' + ico('star') + '</span>' : ''}
+       <img alt="" src="${thumb(model)}">
+       ${model.name}
+       <small>${saved ? '已搭 ' + saved + '/' + model.steps.length + ' 步' : ['入门', '简单', '进阶', '高手', '挑战'][j] + ' · ' + model.steps.length + ' 步'}</small>
+    </button>`
+    })
+    .join('')
   modal(
-    creative ? '创意挑战' : '跟着搭',
+    '跟着搭',
+    `<div class="topics">${tabs}</div>
+    <div class="course-info"><span>从易到难</span><span>${ico('star')} 已完成 ${category.items.filter((m) => completed.has(m.name)).length} / ${category.items.length}</span></div>
+    <div class="models">${cards}</div>`,
+  )
+  article.querySelectorAll('[data-topic]').forEach((button, j) => (button.onclick = () => chooseLessons(j)))
+  article
+    .querySelectorAll('[data-model]')
+    .forEach((button, j) => (button.onclick = () => details(category.items[j])))
+}
+function details(lesson) {
+  const saved = progress(lesson)
+  modal(
+    lesson.name,
+    `<button class="soft back" id="back">${ico('chevron-left')}换一个</button>
+  <img class="hero" alt="" src="${thumb(lesson)}">
+  <div class="numbers">${lesson.steps.length} 步 · ${lesson.parts.length} 块积木</div>
+  <p>${lesson.trick} <button id="listen" aria-label="听窍门" class="round">${ico('volume-2')}</button></p>
+  <div class="row"><button class="soft" id="example">直接玩成品</button>${saved ? '<button class="soft" id="restart">从头搭</button>' : ''}<button class="primary" id="start">${saved ? '接着搭 · 第 ' + (saved + 1) + ' 步' : '一步步搭'}</button></div>`,
+  )
+  listen('back', () => chooseLessons())
+  listen('listen', () => say(lesson.trick))
+  listen('example', () => {
+    close()
+    newBoard(lesson.parts)
+  })
+  function begin(index) {
+    close()
+    leaveTask()
+    task = { lesson, index, before: parts }
+    setStage(lesson, index)
+    guide()
+    home()
+    say('点一下半透明的积木。' + lesson.steps[index].text)
+  }
+  listen('start', () => begin(saved))
+  if (saved) listen('restart', () => begin(0))
+}
+function chooseChallenge() {
+  modal(
+    '创意挑战',
     '<div class="grid">' +
-      list
+      challenges
         .map(
-          (a, i) =>
-            '<button><img alt="" src="' +
-            thumbs[creative ? a[1] : i] +
-            '">' +
-            (creative ? a[0] : a.name) +
-            '<small>' +
-            (creative ? '试一试' : a.steps.length + ' 步') +
-            '</small></button>',
+          ([name, index]) =>
+            `<button><img alt="" src="${thumb(starters[index])}">${name}<small>试一试</small></button>`,
         )
         .join('') +
       '</div>',
@@ -481,58 +561,27 @@ function choose(creative) {
   article.querySelectorAll('button').forEach(
     (button, i) =>
       (button.onclick = () => {
-        if (creative) {
-          const [name, index, text, ...tips] = list[i]
-          modal(
-            name,
-            '<img class="hero" alt="" src="' +
-              thumbs[index] +
-              '"><p>' +
-              text +
-              '</p><div class="row"><button id="listen" class="soft">' +
-              ico('volume-2') +
-              '听一听</button><button id="start" class="primary">开始挑战</button></div>',
-          )
-          listen('listen', () => say(text))
-          listen('start', () => {
-            close()
-            newBoard(lessons[index].parts)
-            task = { tips, index: 0, name }
-            guide()
-            say(tips[0])
-          })
-        } else {
-          const lesson = lessons[i]
-          modal(
-            lesson.name,
-            '<img class="hero" alt="" src="' +
-              thumbs[i] +
-              '"><p>' +
-              tricks[i] +
-              ' <button id="listen" aria-label="听窍门" class="round">' +
-              ico('volume-2') +
-              '</button></p><div class="row"><button class="soft" id="example">直接玩成品</button><button class="primary" id="start">一步步搭</button></div>',
-          )
-          listen('listen', () => say(tricks[i]))
-          listen('example', () => {
-            close()
-            newBoard(lesson.parts)
-          })
-          listen('start', () => {
-            close()
-            leaveTask()
-            task = { lesson, index: 0, before: parts }
-            parts = []
-            guide()
-            home()
-            say('点一下半透明的积木。' + lesson.steps[0].text)
-          })
-        }
+        const [name, index, text, ...tips] = challenges[i]
+        modal(
+          name,
+          `<img class="hero" alt="" src="${thumb(starters[index])}"><p>${text}</p>
+      <div class="row"><button id="listen" class="soft">${ico('volume-2')}听一听</button>
+      <button id="start" class="primary">开始挑战</button></div>`,
+        )
+        listen('listen', () => say(text))
+        listen('start', () => {
+          close()
+          newBoard(starters[index].parts)
+          task = { tips, index: 0, name }
+          guide()
+          say(tips[0])
+        })
       }),
   )
 }
-listen('learn', () => choose(false))
-listen('ideas', () => choose(true))
+listen('learn', () => chooseLessons())
+listen('ideas', chooseChallenge)
+
 function guide() {
   const bar = $('guide')
   $('workspace').classList.toggle('guided', !!task)
@@ -568,11 +617,17 @@ function guide() {
 function step(dir) {
   const { lesson, tips } = task
   task.index = Math.max(0, task.index + dir)
-  if (lesson) parts = lesson.steps.slice(0, task.index).flatMap((s) => s.parts)
+  if (lesson) setStage(lesson, task.index)
   if (task.index === (lesson?.steps || tips).length) {
     const finished = parts
     leaveTask()
-    if (lesson) commit(finished)
+    if (lesson) {
+      commit(finished)
+      completed.add(lesson.name)
+      store('completed', [...completed])
+    }
+    const group = categories.find((c) => c.items.includes(lesson))
+    const nextLesson = group?.items[group.items.indexOf(lesson) + 1]
     selectTool('put')
     play([523, 659, 784, 1047])
     const praise = lesson ? lesson.tip : '试着换几种颜色，看看还有什么新发现。'
@@ -582,9 +637,22 @@ function step(dir) {
         preview(parts) +
         '"><p>' +
         praise +
-        '</p><div class="row"><button id="continue" class="primary">继续创作</button></div>',
+        '</p><div class="row">' +
+        (lesson
+          ? '<button class="soft" id="another">' +
+            (nextLesson ? '下一关 · ' + nextLesson.name : '再选一个') +
+            '</button>'
+          : '') +
+        '<button id="continue" class="primary">继续创作</button></div>',
     )
     listen('continue', close)
+    if (lesson)
+      listen('another', () => {
+        if (nextLesson) {
+          topic = categories.indexOf(group)
+          details(nextLesson)
+        } else chooseLessons(categories.indexOf(group))
+      })
     say('搭好啦！' + praise)
     return
   }

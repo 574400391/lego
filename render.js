@@ -145,6 +145,21 @@ export function render(
     const rect = (a, b, m, n, color, rad = 0.035) =>
       polygon([f(a, b), f(a + m, b), f(a + m, b + n), f(a, b + n)], color, null, 0, rad)
     const dot = (a, b, r, col) => oval(...f(a, b), r * c, r * u, col)
+    if (kind === 'wheel' || kind === 'lens') {
+      dot(1, 1, 0.94, '#182940')
+      dot(1, 1, 0.69, kind === 'wheel' ? '#92a8c6' : '#4edaff')
+      dot(1, 1, 0.32, kind === 'wheel' ? '#f7f9fa' : '#2560ad')
+    }
+    if (kind === 'bunny') {
+      for (const i of [1.5, 4.5]) {
+        dot(i, 1.8, 0.35, '#293751')
+        dot(i - 0.08, 1.94, 0.12, 'white')
+        dot(i, 0.98, 0.28, '#ffb2c7')
+      }
+      dot(3, 1.3, 0.28, '#ff7399')
+      rect(2.95, 0.78, 0.1, 0.32, '#69425b')
+      rect(2.63, 0.76, 0.74, 0.1, '#69425b')
+    }
     if (kind === 'door') {
       rect(0.17, 0.18, 1.66, 3.55, '#125bc6')
       rect(0.23, 0.22, 1.54, 3.45, '#2085fc')
