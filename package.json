@@ -1,0 +1,20 @@
+{
+  "name": "wx_game_lego",
+  "version": "1.0.0",
+  "description": "积木乐园，儿童中文颗粒积木拼搭模拟器",
+  "scripts": {
+    "test": "node test.mjs",
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build --base=./ --outDir docs"
+  },
+  "type": "module",
+  "dependencies": {
+    "lucide": "^0.544.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.56.1",
+    "prettier": "^3.10.3",
+    "vite": "^7.3.8"
+  },
+  "private": true
+}
