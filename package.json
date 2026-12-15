@@ -5,7 +5,8 @@
   "scripts": {
     "test": "node test.mjs",
     "dev": "vite --host 127.0.0.1",
-    "build": "vite build --base=./ --outDir docs"
+    "build": "vite build --base=./ --outDir docs",
+    "test:mobile": "node mobile.test.mjs"
   },
   "type": "module",
   "dependencies": {

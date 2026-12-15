@@ -24,6 +24,8 @@ export function render(
     angle = 0.48,
     pitch = 0.49,
     zoom = 1,
+    panX = 0,
+    panY = 0,
     board = true,
     ghost = [],
     focus,
@@ -73,8 +75,8 @@ export function render(
   const size = thumb
     ? Math.min(width / (r - l + 0.28), height / (low - top + 0.28))
     : Math.min(width / Math.max(22.5, r - l + 1.3), height / Math.max(13.2, low - top + 0.8)) * zoom
-  const ox = width / 2 - (thumb ? (l + r) / 2 : 0) * size
-  const oy = height / 2 - ((low + top) / 2) * size
+  const ox = width * (0.5 + panX) - (thumb ? (l + r) / 2 : 0) * size
+  const oy = height * (0.5 + panY) - ((low + top) / 2) * size
   ctx.translate(ox, oy)
   ctx.scale(size, size)
   ctx.lineJoin = 'round'
@@ -93,7 +95,7 @@ export function render(
   }
   function polygon(pts, color, stroke, line = 0.025, radius = 0.045) {
     const path = new Path2D(),
-      last = pts.at(-1)
+      last = pts[pts.length - 1]
     path.moveTo((last[0] + pts[0][0]) / 2, (last[1] + pts[0][1]) / 2)
     pts.forEach(([x, y], i) => path.arcTo(x, y, ...pts[(i + 1) % pts.length], radius))
     path.closePath()

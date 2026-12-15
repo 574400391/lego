@@ -103,7 +103,7 @@ let pick,
   frame
 const undo = [],
   redo = [],
-  defaults = { angle: 0.46, pitch: 0.5, zoom: 1 },
+  defaults = { angle: 0.46, pitch: 0.5, zoom: 1, panX: 0, panY: 0 },
   view = { ...defaults }
 function toast(message) {
   clearTimeout(toastTimer)
@@ -174,6 +174,11 @@ function schedule() {
   })
 }
 new ResizeObserver(schedule).observe(scene)
+if (!CSS.supports('height', '100dvh')) {
+  const fit = () => (document.body.style.height = window.innerHeight + 'px')
+  window.addEventListener('resize', fit)
+  fit()
+}
 function commit(next) {
   undo.push(parts)
   if (undo.length > 80) undo.shift()
@@ -193,7 +198,11 @@ function rewind(from, to) {
 listen('undo', () => (task?.lesson ? step(-1) : rewind(undo, redo)))
 listen('redo', () => (task?.lesson ? step(1) : rewind(redo, undo)))
 function zoom(factor) {
-  view.zoom = Math.max(0.55, Math.min(2.25, view.zoom * factor))
+  const next = Math.max(0.55, Math.min(2.25, view.zoom * factor))
+  const ratio = view.zoom > 1 ? Math.max(0, next - 1) / (view.zoom - 1) : 0
+  view.panX *= Math.min(1, ratio)
+  view.panY *= Math.min(1, ratio)
+  view.zoom = next
   schedule()
 }
 listen('plus', () => zoom(1.17))
@@ -207,11 +216,12 @@ scene.onwheel = (e) => {
   e.preventDefault()
   zoom(e.deltaY > 0 ? 0.92 : 1.087)
 }
+const putHint = navigator.maxTouchPoints ? '轻点放积木，单指旋转，双指缩放' : '拖动转视角，点击放积木'
+$('hint').querySelector('span').textContent = putHint
 function selectTool(next) {
   tool = next
   for (const id of ['put', 'erase']) $(id).classList.toggle('active', tool === id)
-  $('hint').querySelector('span').textContent =
-    next === 'put' ? '拖动转视角，点击放积木' : '点一下，拆掉这块积木'
+  $('hint').querySelector('span').textContent = next === 'put' ? putHint : '点一下，拆掉这块积木'
 }
 function toolbox() {
   $('shapes').innerHTML = shapes
@@ -287,13 +297,53 @@ for (const id of ['put', 'erase'])
       play([520])
     }
   })
-scene.onpointerdown = (e) => {
-  if (pointer || e.button !== 0) return
-  scene.setPointerCapture(e.pointerId)
-  pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, ...view }
+// Once a second finger touches the board, suppress taps until both fingers lift.
+const contacts = new Map()
+let pinch
+function measure() {
+  const [a, b] = contacts.values()
+  return {
+    distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
+    x: (a.x + b.x) / 2,
+    y: (a.y + b.y) / 2,
+  }
 }
-const hit = (e) => pick?.(e.offsetX, e.offsetY)
+function beginGesture() {
+  if (contacts.size >= 2) pinch = { ...measure(), ...view }
+  else pinch = null
+}
+scene.onpointerdown = (e) => {
+  if (e.button !== 0) return
+  scene.setPointerCapture(e.pointerId)
+  contacts.set(e.pointerId, { x: e.clientX, y: e.clientY })
+  if (contacts.size === 1) pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, ...view }
+  else {
+    pointer = null
+    beginGesture()
+  }
+}
+const hit = (e) => {
+  const rect = scene.getBoundingClientRect()
+  return pick?.(e.clientX - rect.left, e.clientY - rect.top)
+}
 scene.onpointermove = (e) => {
+  if (contacts.has(e.pointerId)) contacts.set(e.pointerId, { x: e.clientX, y: e.clientY })
+  if (pinch) {
+    const now = measure()
+    const scale = Math.min(2.25, Math.max(0.55, (pinch.zoom * now.distance) / pinch.distance))
+    // Keep the brick between the fingers in place while zooming.
+    const rect = scene.getBoundingClientRect()
+    const shift = (start, pos, center, offset, length) => {
+      const limit = (Math.max(0, scale - 1) * length) / 2
+      const target = pos - center - ((start - center - offset * length) * scale) / pinch.zoom
+      return Math.max(-limit, Math.min(limit, target)) / length
+    }
+    view.panX = shift(pinch.x, now.x, rect.left + rect.width / 2, pinch.panX, rect.width)
+    view.panY = shift(pinch.y, now.y, rect.top + rect.height / 2, pinch.panY, rect.height)
+    view.zoom = scale
+    schedule()
+    return
+  }
   if (!pointer) {
     if (e.pointerType === 'mouse' && !task?.lesson) {
       const pos = hit(e)
@@ -306,7 +356,7 @@ scene.onpointermove = (e) => {
   if (pointer.id !== e.pointerId) return
   const dx = e.clientX - pointer.x,
     dy = e.clientY - pointer.y
-  if (Math.hypot(dx, dy) > 6) pointer.drag = true
+  if (Math.hypot(dx, dy) > (e.pointerType === 'touch' ? 10 : 6)) pointer.drag = true
   if (!pointer.drag) return
   view.angle = pointer.angle - dx * 0.011
   view.pitch = Math.max(0.23, Math.min(1.36, pointer.pitch + dy * 0.008))
@@ -316,14 +366,17 @@ scene.onpointerleave = () => {
   hoverPoint = null
   if (!pointer) schedule()
 }
-scene.onlostpointercapture = () => {
-  pointer = null
+function release(e) {
+  if (!contacts.delete(e.pointerId)) return
+  if (pointer?.id === e.pointerId) pointer = null
+  beginGesture()
 }
+scene.onlostpointercapture = scene.onpointercancel = release
 scene.onpointerup = (e) => {
-  if (pointer?.id !== e.pointerId) return
-  const dragged = pointer.drag
-  pointer = null
-  if (dragged) return
+  const tapped = pointer?.id === e.pointerId && !pointer.drag
+  release(e)
+  if (!tapped) return
+
   if (task?.lesson) return step(1)
   const pos = hit(e)
   if (!pos) return
@@ -343,10 +396,13 @@ function modal(title, html) {
   dialog.querySelector('h1').textContent = title
   article.innerHTML = html
   icons()
-  if (!dialog.open) dialog.showModal()
+  if (!dialog.open) {
+    if (dialog.showModal) dialog.showModal()
+    else dialog.setAttribute('open', '')
+  }
   dialog.scrollTop = 0
 }
-const close = () => dialog.close()
+const close = () => (dialog.close ? dialog.close() : dialog.removeAttribute('open'))
 listen('close', close)
 dialog.onclick = (e) => {
   const r = dialog.getBoundingClientRect()
@@ -585,6 +641,7 @@ listen('ideas', chooseChallenge)
 function guide() {
   const bar = $('guide')
   $('workspace').classList.toggle('guided', !!task)
+  $('workspace').classList.toggle('lesson', !!task?.lesson)
   for (const id of ['learn', 'free', 'ideas'])
     $(id).classList.toggle('active', id === (task ? (task.lesson ? 'learn' : 'ideas') : 'free'))
   bar.hidden = !task

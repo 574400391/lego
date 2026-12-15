@@ -40,6 +40,8 @@ async function run(mobile) {
   const page = await browser.newPage({
     viewport: mobile ? { width: 390, height: 844 } : { width: 1366, height: 820 },
     hasTouch: mobile,
+    isMobile: mobile,
+    deviceScaleFactor: mobile ? 2 : 1,
   })
   page.setDefaultTimeout(5500)
   page.on('pageerror', (e) => errors.push(e.message))

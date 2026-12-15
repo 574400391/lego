@@ -9,7 +9,15 @@
   --dock: clamp(142px, 19vh, 170px);
   --shadow: 0 5px 0 #35579616, 0 10px 23px #22456617;
 }
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  overscroll-behavior: none;
+}
 body {
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px)
+    env(safe-area-inset-left, 0px);
+  overscroll-behavior: none;
   margin: 0;
   height: 100vh;
   height: 100dvh;
@@ -399,7 +407,20 @@ dialog {
   width: min(690px, 94vw);
   color: inherit;
   box-shadow: 0 14px 55px #16346140;
-  max-height: 90dvh;
+  max-height: 90vh;
+  max-height: min(94dvh, calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 12px));
+  max-width: calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 12px);
+  overscroll-behavior: contain;
+}
+dialog:not([open]) {
+  display: none;
+}
+dialog[open] {
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+  margin: auto;
+  z-index: 4;
 }
 dialog::backdrop {
   background: #12356769;
@@ -480,7 +501,7 @@ article p {
   bottom: 4px;
   padding: 8px 14px;
   gap: 12px;
-  max-width: 96vw;
+  max-width: min(96vw, 100%);
   font-size: 16px;
   font-weight: bold;
   white-space: normal;
@@ -629,56 +650,30 @@ article p {
     padding: 10px;
   }
 }
-@media (max-width: 680px) {
+
+/* Keep common phone controls in reach outside the rotating board. */
+@media (max-width: 680px) and (orientation: portrait), (max-width: 680px) and (min-height: 541px) {
   :root {
     --pad: 10px;
+  }
+  header {
+    height: 106px;
+    padding: 6px 12px;
+  }
+  nav {
+    top: 54px;
+  }
+  nav button {
+    padding: 0 clamp(5px, 2.8vw, 13px);
+    font-size: clamp(13px, 4vw, 15px);
   }
   main {
     background-size: 150% 100%;
     padding-bottom: 9px;
   }
-  #scene {
-    width: 100%;
-    left: 0;
-    top: 26px;
-    height: calc(100% - 60px);
-  }
-  #hint {
-    font-size: 13px;
-    bottom: 7px;
-    padding: 5px 12px;
-  }
-  #tools {
-    top: 74px;
-    transform: none;
-    display: flex;
-    padding: 4px;
-    gap: 1px;
-    border-radius: 18px;
-  }
-  #tools button {
-    width: 52px;
-    height: 52px;
-    gap: 2px;
-    border-radius: 14px;
-    font-size: 12px;
-  }
-  #camera {
-    top: 79px;
-    transform: none;
-    display: flex;
-    gap: 9px;
-  }
-  #camera .card {
-    display: flex;
-  }
-  #camera .card:after {
-    display: none;
-  }
-  #camera button,
-  #camera > button {
-    height: 43px;
-    width: 43px;
+  #history,
+  #save {
+    top: 10px;
   }
   #history {
     gap: 8px;
@@ -687,25 +682,62 @@ article p {
   #camera svg {
     width: 22px;
   }
-  #workspace #scene {
-    top: 120px;
-    height: calc(100% - 153px);
+  #tools,
+  #camera {
+    display: flex;
+    transform: none;
   }
-  #workspace.guided #scene {
-    height: calc(100% - 200px);
+  #tools {
+    top: 63px;
+    padding: 4px;
+    gap: 1px;
+    border-radius: 18px;
+  }
+  #tools button {
+    width: clamp(43px, 13vw, 54px);
+    height: 51px;
+    gap: 2px;
+    border-radius: 14px;
+    font-size: 12px;
+  }
+  #camera {
+    top: 70px;
+    gap: 8px;
+  }
+  #camera .card {
+    display: flex;
+  }
+  #camera .card:after {
+    display: none;
+  }
+  #scene {
+    left: 0;
+    width: 100%;
+    top: 122px;
+    height: calc(100% - 157px);
+  }
+  .guided #scene {
+    height: calc(100% - 205px);
+  }
+  #hint {
+    font-size: 13px;
+    bottom: 7px;
+    padding: 5px 12px;
   }
   footer {
-    height: 148px;
-    padding: 12px;
     display: block;
+    width: 96%;
+    height: 169px;
+    padding: 10px 12px;
     border-radius: 22px;
   }
   h2 {
     display: none;
   }
   #shapes {
-    height: 70px;
-    gap: 5px;
+    height: 60px;
+    gap: 6px;
+    grid-template-rows: 100%;
   }
   #shapes button {
     font-size: 12px;
@@ -715,17 +747,14 @@ article p {
     width: 100%;
     border: none;
     padding: 0;
-    margin-top: 12px;
+    margin-top: 10px;
   }
   #colors {
-    height: 38px;
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    grid-template-rows: 1fr;
-    gap: 6px;
+    height: 79px;
+    gap: 9px;
   }
   #colors button {
-    height: auto;
-    aspect-ratio: 1;
+    border-radius: 13px;
     max-height: none;
   }
   #colors .chosen:after {
@@ -733,7 +762,7 @@ article p {
     border-width: 2px;
   }
   .grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
   }
   .grid img {
@@ -746,54 +775,117 @@ article p {
     display: none;
   }
   #guide .round {
-    height: 36px;
-    width: 36px;
+    height: 38px;
+    width: 38px;
   }
   #guide span {
     max-width: 40vw;
   }
   #guide {
     border-radius: 18px;
+    padding: 7px;
+    gap: 5px;
+  }
+  #guide .primary {
+    padding: 12px 9px;
   }
   #toast {
-    top: 135px;
+    top: 126px;
     font-size: 14px;
   }
+  .lesson #camera {
+    top: 10px;
+  }
+  .lesson #scene {
+    top: 58px;
+    height: calc(100% - 142px);
+  }
+  .lesson #guide {
+    bottom: 8px;
+  }
 }
-@media (max-height: 735px) and (max-width: 680px) {
+@media (max-width: 680px) and (max-height: 720px) and (orientation: portrait) {
   header {
-    height: 98px;
-    padding: 4px 10px;
+    height: 90px;
+    padding: 2px 10px;
   }
   nav {
-    top: 48px;
+    top: 42px;
   }
-  #workspace #scene {
-    top: 108px;
-    height: calc(100% - 140px);
+  #workspace:not(.lesson) #tools {
+    top: 55px;
   }
-  #tools,
-  #camera {
-    top: 63px;
+  #workspace:not(.lesson) #camera {
+    top: 62px;
   }
-  #camera {
-    top: 69px;
+  #history,
+  #save {
+    top: 5px;
   }
-  #workspace.guided #scene {
-    height: calc(100% - 180px);
+  #workspace:not(.lesson) #scene {
+    top: 114px;
+    height: calc(100% - 114px);
+  }
+  #workspace.guided:not(.lesson) #scene {
+    height: calc(100% - 194px);
+  }
+  #hint {
+    display: none;
   }
   footer {
-    height: 122px;
-    padding: 8px;
+    height: 145px;
+    padding: 8px 10px;
   }
   #shapes {
-    height: 62px;
+    height: 52px;
   }
   #paint {
-    margin-top: 6px;
+    margin-top: 9px;
+  }
+  #colors {
+    height: 68px;
+    gap: 8px;
   }
 }
-@media (max-height: 650px) and (min-width: 681px) {
+@media (max-width: 360px) {
+  .brand {
+    font-size: 18px;
+  }
+  .brand img {
+    width: 38px;
+  }
+  #gallery {
+    font-size: 13px;
+    gap: 5px;
+  }
+  nav button {
+    padding: 0 6px;
+  }
+  #guide span {
+    font-size: 13px;
+    max-width: 36vw;
+  }
+  #guide small {
+    font-size: 12px;
+  }
+  #guide .primary {
+    font-size: 13px;
+    padding: 11px 7px;
+  }
+  #shapes {
+    gap: 4px;
+  }
+}
+@media (max-width: 800px), (max-height: 540px) {
+  .lesson + footer,
+  .lesson #tools,
+  .lesson #save,
+  .lesson #clear {
+    display: none;
+  }
+}
+
+@media (max-height: 650px) and (min-height: 541px) and (min-width: 681px) {
   header {
     height: 56px;
     align-items: center;
@@ -1061,5 +1153,282 @@ article p {
   }
   .course-info {
     margin: 5px;
+  }
+}
+
+/* A short landscape viewport leaves more room with the tray beside the scene. */
+@media (orientation: landscape) and (max-height: 540px) {
+  :root {
+    --pad: 7px;
+  }
+  header {
+    height: 48px;
+    align-items: center;
+    padding: 0 9px;
+  }
+  .brand {
+    font-size: 18px;
+  }
+  .brand img {
+    width: 34px;
+  }
+  nav {
+    top: auto;
+    width: auto;
+    gap: 3px;
+  }
+  nav button {
+    font-size: 14px;
+    gap: 4px;
+    height: 36px;
+    padding: 0 9px;
+  }
+  nav button svg {
+    width: 19px;
+  }
+  #gallery,
+  #sound {
+    height: 36px;
+  }
+  #sound {
+    width: 36px;
+  }
+  #gallery {
+    font-size: 13px;
+    gap: 5px;
+    padding: 0 9px;
+  }
+  main {
+    flex-direction: row;
+    padding: 5px 7px 7px 0;
+    background-size: 100% 100%;
+  }
+  #workspace {
+    height: 100%;
+    min-width: 0;
+  }
+  #workspace #scene {
+    left: 10%;
+    width: 80%;
+    top: 0;
+    height: 100%;
+  }
+  #workspace.guided #scene {
+    height: calc(100% - 63px);
+  }
+  #guide {
+    bottom: 0;
+    width: max-content;
+    max-width: 100%;
+    font-size: 13px;
+    padding: 4px 6px;
+    gap: 5px;
+  }
+  #guide img,
+  #hint,
+  h2 {
+    display: none;
+  }
+  #guide .round {
+    width: 36px;
+    height: 36px;
+  }
+  #guide .primary {
+    padding: 9px;
+  }
+  #guide span {
+    max-width: 36vw;
+  }
+  #history,
+  #save {
+    top: 0;
+  }
+  #history {
+    gap: 5px;
+  }
+  #history button,
+  #camera button,
+  #camera > button {
+    height: 38px;
+    width: 38px;
+  }
+  #camera .card {
+    display: grid;
+    padding: 0;
+  }
+  #camera svg,
+  #history svg,
+  #save svg {
+    width: 20px;
+    height: 20px;
+  }
+  #save {
+    font-size: 13px;
+    padding: 0 11px;
+    height: 35px;
+    gap: 4px;
+  }
+  #workspace #camera,
+  #workspace #tools {
+    display: grid;
+    top: calc(50% + 22px);
+    transform: translateY(-50%);
+    gap: 3px;
+  }
+  #tools {
+    padding: 3px;
+    border-radius: 17px;
+  }
+  #tools button {
+    height: clamp(39px, 13vh, 56px);
+    width: 45px;
+    font-size: 12px;
+    gap: 1px;
+    border-radius: 14px;
+  }
+  #tools svg {
+    width: 19px;
+    height: 19px;
+  }
+  #workspace.lesson #tools {
+    display: none;
+  }
+  #workspace.lesson #camera {
+    top: 45%;
+  }
+  #toast {
+    top: 40px;
+    font-size: 13px;
+  }
+  footer {
+    flex: none;
+    width: clamp(136px, 22vw, 185px);
+    height: 100%;
+    max-height: 382px;
+    display: grid;
+    grid-template-rows: 1fr 1fr;
+    padding: 9px;
+    gap: 10px;
+    border-radius: 18px;
+  }
+  #shapes,
+  #colors {
+    display: grid;
+    gap: 6px;
+    height: 100%;
+    width: 100%;
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #shapes button {
+    font-size: 11px;
+    border-radius: 10px;
+    gap: 0;
+  }
+  #shapes img {
+    height: 56%;
+  }
+  #paint {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-height: 0;
+    width: 100%;
+  }
+  #colors {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  #colors button {
+    height: 100%;
+    max-height: 45px;
+    width: 100%;
+    max-width: none;
+    border-radius: 11px;
+    aspect-ratio: auto;
+  }
+  #colors .chosen:after {
+    inset: -4px;
+    border-width: 2px;
+  }
+  .modal-head {
+    position: sticky;
+    top: -1px;
+    background: white;
+    z-index: 1;
+    padding: 4px 0;
+    margin-bottom: 6px;
+  }
+  dialog {
+    padding: 0 15px 15px;
+  }
+  .hero {
+    height: 86px;
+  }
+  .back {
+    position: absolute;
+  }
+  article p {
+    font-size: 15px;
+    margin-bottom: 9px;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) and (max-width: 760px) {
+  .brand,
+  #gallery {
+    font-size: 0;
+    gap: 0;
+  }
+  .brand {
+    -webkit-text-stroke: 0;
+  }
+  nav button {
+    padding: 0 7px;
+    font-size: 13px;
+  }
+  #gallery {
+    width: 36px;
+    padding: 0;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 340px) {
+  #workspace #tools button {
+    height: clamp(33px, calc((100dvh - 128px) / 3), 42px);
+  }
+  #workspace #camera button {
+    height: 34px;
+    width: 34px;
+  }
+  #shapes button {
+    font-size: 0;
+  }
+  #shapes img {
+    height: 90%;
+  }
+  #colors {
+    gap: 6px;
+  }
+}
+@media (orientation: landscape) and (max-height: 285px) {
+  #workspace #tools button {
+    font-size: 0;
+  }
+  #workspace.guided #guide {
+    max-width: calc(100% - 110px);
+    gap: 4px;
+    padding: 4px;
+  }
+  #guide span {
+    flex: 1;
+    min-width: 0;
+    font-size: 12px;
+  }
+  #guide small {
+    font-size: 11px;
+  }
+  #guide .primary {
+    padding: 8px;
   }
 }
